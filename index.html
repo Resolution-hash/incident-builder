@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incident Builder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="title-container">
+        <h1>Incident Manager</h1>
+    </div>
+    
+    <div class="container">
+        <div class="left-panel">
+            <div class="card">
+                <h2>Создать новый шаблон</h2>
+                <button id="createTemplateBtn" class="btn">Создать шаблон инцидента</button>
+            </div>
+            
+            <div class="card">
+                <h2>Управление ссылками</h2>
+                <button id="manageLinksBtn" class="btn btn-secondary">Управление шаблонами ссылок</button>
+            </div>
+            
+            <div class="card">
+                <h2>Отправленные сообщения</h2>
+                <div id="templatesList" class="template-list">
+                    <div class="empty-state">Нет отправленных сообщений</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="right-panel">
+            <div id="templateFormContainer" class="card hidden">
+                <h2 id="formTitle">Шаблон инцидента</h2>
+                <form id="incidentForm">
+                    <input type="hidden" id="templateId">
+                    
+                    <div class="form-group">
+                        <label for="problemName">Название проблемы:</label>
+                        <input type="text" id="problemName" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="impact">Влияние:</label>
+                        <textarea id="impact" required>Уточняется</textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="startTime">Время начала инцидента:</label>
+                        <input type="datetime-local" id="startTime" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="estimatedResolution">Прогнозное время решения инцидента:</label>
+                        <div class="time-actions">
+                            <input type="datetime-local" id="estimatedResolution" required>
+                            <div class="time-buttons">
+                                <button type="button" class="btn btn-small time-btn" data-hours="1">+1 час</button>
+                                <button type="button" class="btn btn-small time-btn" data-hours="2">+2 часа</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="incidentNumber">Номер инцидента (например, IM0000000000):</label>
+                        <div class="checkbox-input-group">
+                            <div class="checkbox-input-wrapper">
+                                <input type="text" id="incidentNumber" required>
+                                <!-- <div id="incidentCheckboxToggle" class="checkbox-toggle" title="Создать инцидент">
+                                    Создать инцидент
+                                </div> -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="jazzLink">Ссылка для подключения в Jazz:</label>
+                        <div class="link-input-group">
+                            <input type="url" id="jazzLink" >
+                            <select id="linkTemplates" class="link-template-select">
+                                <option value="">Выберите шаблон...</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" id="submitBtn" class="btn btn-success">Проверить и отправить</button>
+                        <button type="button" id="cancelBtn" class="btn btn-secondary">Отмена</button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Модальное окно создания инцидента -->
+            <div id="createIncidentModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3 class="modal-title">Создание инцидента</h3>
+                        <button type="button" class="modal-close" id="closeIncidentModal">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="incidentSubject">Тема инцидента:</label>
+                            <input type="text" id="incidentSubject" class="form-control" placeholder="Введите тему инцидента">
+                        </div>
+                        <div class="form-group">
+                            <label for="incidentDescription">Описание:</label>
+                            <textarea id="incidentDescription" class="form-control" rows="4" placeholder="Введите описание инцидента"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" id="createIncidentBtn" class="btn btn-success">Создать</button>
+                        <button type="button" id="cancelIncidentBtn" class="btn btn-secondary">Отмена</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="previewContainer" class="card hidden">
+                <h2>Проверка шаблона инцидента</h2>
+                <div class="preview-content">
+                    <div class="preview-header">
+                        <button id="copyMessageBtn" class="btn btn-small">Копировать текст</button>
+                    </div>
+                    <div id="previewMessage" class="preview-message"></div>
+                </div>
+                <div class="form-actions">
+                    <button id="confirmSendBtn" class="btn btn-success">Отправить</button>
+                    <button id="editTemplateBtn" class="btn btn-secondary">Отменить</button>
+                </div>
+            </div>
+
+            <div id="statusFormContainer" class="card hidden">
+                <h2>Отправка статуса инцидента</h2>
+                <form id="statusForm">
+                    <input type="hidden" id="statusTemplateId">
+                    
+                    <div class="form-group">
+                        <label for="statusProblemName">Статус инцидента:</label>
+                        <input type="text" id="statusProblemName" readonly>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="statusImpact">Влияние:</label>
+                        <textarea id="statusImpact" readonly></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="statusEstimatedResolution">Прогнозное время решения:</label>
+                        <div class="time-actions">
+                            <input type="datetime-local" id="statusEstimatedResolution" required>
+                            <div class="time-buttons">
+                                <button type="button" class="btn btn-small time-btn" data-hours="1">+1 час</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="statusDetails">Детали:</label>
+                        <textarea id="statusDetails" placeholder="Введите дополнительные детали по инциденту..."></textarea>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" id="submitStatusBtn" class="btn btn-success">Проверить и отправить</button>
+                        <button type="button" id="cancelStatusBtn" class="btn btn-secondary">Отмена</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="statusPreviewContainer" class="card hidden">
+                <h2>Проверка статуса инцидента</h2>
+                <div class="preview-content">
+                    <div class="preview-header">
+                        <button id="copyStatusMessageBtn" class="btn btn-small">Копировать текст</button>
+                    </div>
+                    <div id="statusPreviewMessage" class="preview-message"></div>
+                </div>
+                <div class="form-actions">
+                    <button id="confirmStatusSendBtn" class="btn btn-success">Отправить</button>
+                    <button id="editStatusBtn" class="btn btn-secondary">Отменить</button>
+                </div>
+            </div>
+
+            <div id="completeFormContainer" class="card hidden">
+                <h2>Завершение сбора по инциденту</h2>
+                <form id="completeForm">
+                    <input type="hidden" id="completeTemplateId">
+                    
+                    <div class="form-group">
+                        <label for="completeProblemName">Статус инцидента:</label>
+                        <input type="text" id="completeProblemName" readonly>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="completeImpact">Влияние:</label>
+                        <textarea id="completeImpact" placeholder="Можно отредактировать финальное влияние..."></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="completeDetails">Детали:</label>
+                        <textarea id="completeDetails" placeholder="Добавьте финальный статус..."></textarea>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" id="submitCompleteBtn" class="btn btn-success">Проверить и отправить</button>
+                        <button type="button" id="cancelCompleteBtn" class="btn btn-secondary">Отмена</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="completePreviewContainer" class="card hidden">
+                <h2>Проверка завершения инцидента</h2>
+                <div class="preview-content">
+                    <div class="preview-header">
+                        <button id="copyCompleteMessageBtn" class="btn btn-small">Копировать текст</button>
+                    </div>
+                    <div id="completePreviewMessage" class="preview-message"></div>
+                </div>
+                <div class="form-actions">
+                    <button id="confirmCompleteSendBtn" class="btn btn-success">Отправить</button>
+                    <button id="editCompleteBtn" class="btn btn-secondary">Отменить</button>
+                </div>
+            </div>
+
+            <div id="incidentDetailsContainer" class="card hidden">
+                <div class="details-header">
+                    <h2>Детали инцидента</h2>
+                    <button id="closeDetailsBtn" class="btn btn-small btn-secondary">×</button>
+                </div>
+                
+                <div class="incident-main">
+                    <!-- Содержимое будет добавлено динамически -->
+                </div>
+                
+                <div class="status-updates">
+                    <h3>История статусов</h3>
+                    <div id="statusUpdatesList" class="status-list">
+                        <div class="empty-state">Нет отправленных статусов</div>
+                    </div>
+                </div>
+                
+                <div class="details-actions">
+                    <button id="sendStatusFromDetailsBtn" class="btn btn-info">Отправить статус</button>
+                    <button id="completeFromDetailsBtn" class="btn btn-warning">Завершить сбор</button>
+                    <button id="editTemplateFromDetailsBtn" class="btn btn-secondary">Редактировать</button>
+                    <!-- <button id="copyTimelineBtn" class="btn btn-secondary">Копировать хронологию</button> -->
+                    <button id="createPostmortemBtn" class="btn btn-primary">Приступить к формированию карточки инцидента</button>
+                </div>
+            </div>
+            
+            <div id="linksManagementContainer" class="card hidden">
+                <h2>Управление шаблонами ссылок</h2>
+                <div class="links-form">
+                    <div class="form-group">
+                        <label for="linkName">Название шаблона:</label>
+                        <input type="text" id="linkName" placeholder="Например: Основная конференция">
+                    </div>
+                    <div class="form-group">
+                        <label for="linkUrl">URL ссылки:</label>
+                        <input type="url" id="linkUrl" placeholder="https://...">
+                    </div>
+                    <button id="addLinkBtn" class="btn">Добавить шаблон</button>
+                </div>
+                
+                <div class="links-list">
+                    <h3>Сохраненные шаблоны:</h3>
+                    <div id="savedLinksList" class="template-list">
+                        <div class="empty-state">Нет сохраненных шаблонов ссылок</div>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button id="closeLinksBtn" class="btn btn-secondary">Закрыть</button>
+                </div>
+            </div>
+
+            <!-- Форма Postmortem -->
+            <div id="postmortemFormContainer" class="card hidden">
+                <h2>Формирование Postmortem</h2>
+                <form id="postmortemForm" class="form-container">
+                    <input type="hidden" id="postmortemTemplateId" name="templateId">
+                    
+                    <div class="form-group">
+                        <label for="postmortemCoordinator">Координатор инцидента *</label>
+                        <select id="postmortemCoordinator" name="coordinator" required>
+                            <option value="">Выберите координатора...</option>
+                        </select>
+                        <div id="coordinatorCustomContainer" class="hidden">
+                            <input type="text" id="postmortemCoordinatorCustom" class="form-control" 
+                                placeholder="Введите ФИО координатора">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="postmortemAffectedGroup">На какую группу сотрудников повлиял инцидент? *</label>
+                        <select id="postmortemAffectedGroup" name="affectedGroup" required>
+                            <option value="">Выберите группу...</option>
+                        </select>
+                        <div id="affectedGroupCustomContainer" class="hidden">
+                            <input type="text" id="postmortemAffectedGroupCustom" class="form-control" 
+                                placeholder="Введите название группы пользователей">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="postmortemTicketsCount">Какое количество обращений? *</label>
+                        <input type="text" id="postmortemTicketsCount" name="ticketsCount" 
+                               placeholder="Пример: 7 обращений" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="postmortemServiceName">Техническое название сервиса? *</label>
+                        <input type="text" id="postmortemServiceName" name="serviceName" 
+                               placeholder="Пример: app-recruitment" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="postmortemRootCause">Причина возникновения инцидента? *</label>
+                        <textarea id="postmortemRootCause" name="rootCause" rows="3"
+                                  placeholder="Пример: настройки для разных компаний находятся на одном уровне. При чтении общей настройки, настройка с тегом может не применится" required></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="postmortemSolution">Действия для решения инцидента? WA? *</label>
+                        <textarea id="postmortemSolution" name="solution" rows="3"
+                                  placeholder="Пример: Обходное решение: повысить приоритет для конкретных компаний, для которых не применяются настройки" required></textarea>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="button" id="cancelPostmortemBtn" class="btn btn-secondary">Отмена</button>
+                        <button type="button" id="copyPostmortemBtn" class="btn btn-info">Копировать чеклист</button>
+                        <button type="button" id="copyTableBtn" class="btn btn-info">Скопировать Confluence</button>
+                        <button type="button" id="openJiraBtn" class="btn btn-primary">Открыть Jira</button>
+                        <button type="button" id="createJiraCardBtn" class="btn btn-info">Создать карточку в Jira</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div id="notification" class="notification"></div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
